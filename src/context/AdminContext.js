@@ -68,7 +68,7 @@ const DEFAULT_CV_CONTENT = {
 };
 
 export const AdminProvider = ({ children }) => {
-  const [blogs, setBlogs] = useState([]);
+  const [blogs, setBlogs] = useState(DEFAULT_BLOGS);
   const [getInTouchContent, setGetInTouchContent] = useState(DEFAULT_GET_IN_TOUCH);
   const [cvContent, setCVContent] = useState(DEFAULT_CV_CONTENT);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -80,6 +80,10 @@ export const AdminProvider = ({ children }) => {
 
   // Handle Authentication State
   useEffect(() => {
+    if (!auth) {
+      setAuthLoading(false);
+      return;
+    }
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       if (currentUser) {
         setUser(currentUser);
@@ -96,15 +100,18 @@ export const AdminProvider = ({ children }) => {
 
   // Initialize Data from Firestore
   useEffect(() => {
+    if (!db) {
+      setLoading(false);
+      return;
+    }
     const initializeData = async () => {
       try {
         // Load blogs
-        const blogsSnapshot = await getDocs(collection(db, "blogs"));
+        const [blogsSnapshot, contentSnapshot] = await Promise.all([
+          getDocs(collection(db, "blogs")),
+          getDocs(collection(db, "content")),
+        ]);
         if (blogsSnapshot.empty) {
-          // If no blogs in Firebase, add defaults
-          for (const blog of DEFAULT_BLOGS) {
-            await setDoc(doc(db, "blogs", blog.id.toString()), blog);
-          }
           setBlogs(DEFAULT_BLOGS);
         } else {
           const blogsData = blogsSnapshot.docs.map((doc) => ({
@@ -114,22 +121,16 @@ export const AdminProvider = ({ children }) => {
           setBlogs(blogsData);
         }
 
-        const contentSnapshot = await getDocs(collection(db, "content"));
-
         // Load get in touch content
         const getInTouchData = contentSnapshot.docs.find((d) => d.id === "getInTouch");
         if (getInTouchData) {
           setGetInTouchContent(getInTouchData.data());
-        } else {
-          await setDoc(doc(db, "content", "getInTouch"), DEFAULT_GET_IN_TOUCH);
         }
 
         // Load CV content
         const cvData = contentSnapshot.docs.find((d) => d.id === "cv");
         if (cvData) {
           setCVContent(cvData.data());
-        } else {
-          await setDoc(doc(db, "content", "cv"), DEFAULT_CV_CONTENT);
         }
       } catch (error) {
         console.error("Error initializing Firebase data:", error);
@@ -146,6 +147,7 @@ export const AdminProvider = ({ children }) => {
   }, []);
 
   const login = async (email, password) => {
+    if (!auth) throw new Error("Firebase is not configured for this preview.");
     try {
       await signInWithEmailAndPassword(auth, email, password);
       return true;

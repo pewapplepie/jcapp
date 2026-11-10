@@ -5,7 +5,7 @@ import { useAdmin } from "../context/AdminContext";
 
 const ProjectCard = ({ title, category, tags, description, link }) => {
   const { isDarkMode } = useTheme();
-  const isExternalLink = link.startsWith("http");
+  const isExternalLink = /^https?:\/\//.test(link);
 
   return (
     <div
@@ -41,7 +41,7 @@ const ProjectCard = ({ title, category, tags, description, link }) => {
         </a>
       ) : (
         <Link
-          to={`/${link}`}
+          to={`/${link.replace(/^\//, "")}`}
           className="px-4 py-2 bg-primary text-white rounded-md hover:bg-secondary transition duration-300"
         >
           Read More
@@ -84,8 +84,9 @@ const Projects = () => {
 
         {blogs.length > 0 && (
           <div className="flex flex-wrap items-center justify-center gap-4">
-            <label className="font-semibold">Sort by:</label>
+            <label htmlFor="project-sort" className="font-semibold">Sort by:</label>
             <select
+              id="project-sort"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
               className={`px-4 py-2 rounded-lg border-2 border-gray-300 focus:outline-none cursor-pointer ${

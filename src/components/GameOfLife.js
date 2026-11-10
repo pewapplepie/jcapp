@@ -49,7 +49,7 @@ const fps = new (class {
     this.lastFrameTimeStamp = performance.now();
   }
 })();
-const GameOfLife = (callback, deps) => {
+const GameOfLife = () => {
   const canvasRef = useRef(null);
   const animationIdRef = useRef(null);
   const fpsRef = useRef(null);
@@ -249,7 +249,7 @@ const GameOfLife = (callback, deps) => {
     <div className="flex flex-col items-center p-4 min-h-screen">
       {/* Header Section */}
 
-      <article className="text-balance gap-4 ">
+      <article className="text-balance gap-4 w-full max-w-5xl">
         <h1 className="text-2xl font-bold mb-4">Game of Life</h1>
         This is demo Web-Assembly project with game of life
         <p />
@@ -263,7 +263,7 @@ const GameOfLife = (callback, deps) => {
           The project is followed by
           <a
             href="https://rustwasm.github.io/docs/book/p"
-            class="font-medium text-blue-600 dark:text-blue-500 hover:underline"
+            className="font-medium text-blue-600 dark:text-blue-500 hover:underline"
           >
             Rust and WebAssembly
           </a>
@@ -275,13 +275,13 @@ const GameOfLife = (callback, deps) => {
       {/* Main Content Section */}
       <div className="flex flex-col md:flex-row gap-4 w-full max-w-5xl">
         {/* Canvas Wrapper */}
-        <div className="flex justify-center w-full md:w-2/3 shadow-md rounded-lg p-4">
+        <div className="flex justify-center min-w-0 w-full md:flex-1 shadow-md rounded-lg p-4">
           <canvas
-            className="border -gray-300 rounded"
+            className="border border-gray-300 rounded max-w-full"
             ref={canvasRef}
             style={{
               width: `${width * (CELL_SIZE + 1) + 1}px`,
-              height: `${height * (CELL_SIZE + 1) + 1}px`,
+              height: "auto",
             }}
             width={width * (CELL_SIZE + 1) + 1}
             height={height * (CELL_SIZE + 1) + 1}
@@ -289,11 +289,11 @@ const GameOfLife = (callback, deps) => {
         </div>
 
         {/* Sidebar Section */}
-        <div className="flex flex-col items-center w-full md:w-1/3 shadow-md rounded-lg p-4">
+        <div className="flex flex-col items-center min-w-0 w-full md:w-1/3 shadow-md rounded-lg p-4">
           {/* FPS Counter */}
           <div id="fps" ref={fpsRef} className="text-sm mb-4 space-y-1"></div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap justify-center items-center gap-4">
             {/* Play/Pause Button */}
             <button
               className="bg-primary_bright hover:bg-highlight py-2 px-4 rounded mb-4"
@@ -325,7 +325,7 @@ const GameOfLife = (callback, deps) => {
               >
                 Add Glider
               </button>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span>Position Glider:</span>
                 <div className="flex gap-1">
                   {[0, 1, 2, 3].map((dir) => (
@@ -353,7 +353,7 @@ const GameOfLife = (callback, deps) => {
               >
                 Add Spaceship
               </button>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span> Position Spaceship:</span>
                 <div className="flex gap-1">
                   {[0, 1, 2, 3].map((dir) => (

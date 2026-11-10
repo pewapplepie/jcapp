@@ -16,3 +16,34 @@ code {
     monospace;
 }
 
+
+/* Include padding and borders in widths so full-width flex children fit. */
+*, *::before, *::after { box-sizing: border-box; }
+img { max-width: 100%; }
+a:focus-visible, button:focus-visible, select:focus-visible {
+  outline: 2px solid #9cc3c4;
+  outline-offset: 4px;
+}
+
+/* A fixed decorative layer: content, links, and the original layout stay above it. */
+.portfolio-shell { position: relative; isolation: isolate; }
+.portfolio-shell > header,
+.portfolio-shell > .flex-1,
+.portfolio-shell > footer { position: relative; z-index: 1; }
+.grid-background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-size: 28px 28px;
+}
+.grid-dark {
+  background-image: linear-gradient(to right, rgba(156, 195, 196, .035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(156, 195, 196, .035) 1px, transparent 1px);
+}
+.grid-light {
+  background-image: linear-gradient(to right, rgba(55, 90, 91, .035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(55, 90, 91, .035) 1px, transparent 1px);
+}
+.grid-background canvas { display: block; width: 100%; height: 100%; }

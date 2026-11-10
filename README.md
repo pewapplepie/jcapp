@@ -68,3 +68,18 @@ This section has moved here: [https://facebook.github.io/create-react-app/docs/d
 ### `npm run build` fails to minify
 
 This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+
+
+## Local portfolio preview
+
+Run `npm ci` followed by `npm start`, then open http://localhost:3000.
+Public pages work without Firebase using the default content in
+`src/context/AdminContext.js`. To load your live content and enable admin
+sign-in, copy `.env.example` to `.env.local`, fill in your Firebase web app
+configuration, and restart the server. Public page loads only read from
+Firestore; missing content uses defaults without writing to the database.
+
+Run `npm test -- --watchAll=false` for navigation, project sorting, and theme
+checks, and `npm run build` for the production bundle. The existing GitHub
+Pages deployment remains configured for `/jcapp/`. Production routes use hashes
+(for example `/jcapp/#/about`) so direct links and refreshes work on static hosting.
