@@ -3,7 +3,7 @@ import { useAdmin } from "../../context/AdminContext";
 import { useTheme } from "../../context/ThemeContext";
 
 const renderPreviewLine = (line, key, isDarkMode) => {
-  let content = line;
+  let content = line.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const trimmedLine = content.trim();
 
   if (trimmedLine.startsWith("# ") || trimmedLine.startsWith("## ") || trimmedLine.startsWith("### ")) {

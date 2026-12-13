@@ -1,15 +1,17 @@
+import InlineWriting from "../components/InlineWriting";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 import { useAdmin } from "../context/AdminContext";
 
-const ProjectCard = ({ title, category, tags, description, link }) => {
+const ProjectCard = ({ id, title, category, tags, description, link, writing }) => {
+  const { updateBlog } = useAdmin();
   const { isDarkMode } = useTheme();
   const isExternalLink = /^https?:\/\//.test(link);
 
   return (
     <div
-      className={`border-dashed p-6 rounded-lg shadow-lg transition-shadow duration-300 ${
+      className={`project-card border-dashed p-6 rounded-lg shadow-lg transition-shadow duration-300 ${
         isDarkMode ? "hover:shadow-gray-700" : "hover:shadow-light"
       }`}
     >
@@ -29,7 +31,12 @@ const ProjectCard = ({ title, category, tags, description, link }) => {
           </div>
         ))}
       </div>
-      <p className="text-base mb-6">{description}</p>
+      <div className="text-base mb-6">
+        <InlineWriting label={title} text={description} writing={writing}
+          save={next => updateBlog(id, { description: next.text, writing: next })}>
+          <p>{description}</p>
+        </InlineWriting>
+      </div>
       {isExternalLink ? (
         <a
           href={link}

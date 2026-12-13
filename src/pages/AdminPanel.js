@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import React, { useState } from "react";
 import { useAdmin } from "../context/AdminContext";
 import { useTheme } from "../context/ThemeContext";
@@ -41,6 +42,11 @@ const AdminPanel = () => {
           </button>
         </div>
 
+        <p className="mb-6">
+          Write directly on <Link className="underline" to="/about">About</Link> or{" "}
+          <Link className="underline" to="/projects">Projects</Link>. Choose Edit beside a section to format it.
+          Saving plain text below replaces that section’s formatting.
+        </p>
         {/* Tabs */}
         <div className={`flex gap-1 mb-8 border-b ${
           isDarkMode ? "border-stone-700" : "border-stone-300"

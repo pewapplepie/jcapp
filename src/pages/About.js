@@ -1,3 +1,4 @@
+import InlineWriting from "../components/InlineWriting";
 import { useMemo } from "react";
 import { useAdmin } from "../context/AdminContext";
 import { useTheme } from "../context/ThemeContext";
@@ -165,7 +166,7 @@ const renderDetailLine = (line, isDarkMode, keyPrefix) => {
   );
 };
 
-const ResumeSection = ({ title, content, isDarkMode }) => {
+const ResumeSection = ({ title, content, writing, save, isDarkMode }) => {
   const entries = useMemo(
     () =>
       content
@@ -188,29 +189,33 @@ const ResumeSection = ({ title, content, isDarkMode }) => {
           }`
         )}
       </div>
-      <div className="space-y-10">
-        {entries.map((entry, index) => (
-          <article key={`${title}-${index}`} className="space-y-1">
-            {renderHeadingText(
-              entry.heading,
-              isDarkMode,
-              `m-0 text-base font-semibold leading-6 md:text-[1.05rem] ${
-                isDarkMode ? "text-stone-100" : "text-slate-900"
-              }`
-            )}
-            {entry.details.length > 0 && (
-              <div className="space-y-2">
-                {entry.details.map((line, detailIndex) =>
-                  renderDetailLine(
-                    line,
-                    isDarkMode,
-                    `${title}-${index}-${detailIndex}`
-                  )
+      <div className="text-base leading-6 md:text-[1.05rem]">
+        <InlineWriting label={title.replace(/^#{1,3}\s/, "")} text={content} writing={writing} save={save} resume>
+          <div className="space-y-10">
+            {entries.map((entry, index) => (
+              <article key={`${title}-${index}`} className="space-y-1">
+                {renderHeadingText(
+                  entry.heading,
+                  isDarkMode,
+                  `m-0 text-base font-semibold leading-6 md:text-[1.05rem] ${
+                    isDarkMode ? "text-stone-100" : "text-slate-900"
+                  }`
                 )}
-              </div>
-            )}
-          </article>
-        ))}
+                {entry.details.length > 0 && (
+                  <div className="space-y-2">
+                    {entry.details.map((line, detailIndex) =>
+                      renderDetailLine(
+                        line,
+                        isDarkMode,
+                        `${title}-${index}-${detailIndex}`
+                      )
+                    )}
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+      </InlineWriting>
       </div>
     </section>
   );
@@ -227,12 +232,12 @@ const SectionDivider = ({ isDarkMode }) => (
 );
 
 const About = () => {
-  const { cvContent, getInTouchContent } = useAdmin();
+  const { cvContent, getInTouchContent, updateGetInTouchContent, updateResumeSection } = useAdmin();
   const { isDarkMode } = useTheme();
 
   const pageClasses = isDarkMode
-    ? "bg-black text-stone-100"
-    : "bg-white text-slate-900";
+    ? "text-stone-100"
+    : "text-slate-900";
   const bodyTextClasses = isDarkMode ? "text-stone-300" : "text-slate-700";
 
   return (
@@ -246,8 +251,12 @@ const About = () => {
               isDarkMode ? "text-stone-100" : "text-slate-900"
             }`
           )}
-          <div className={`max-w-3xl whitespace-pre-wrap text-lg leading-8 ${bodyTextClasses}`}>
-            {getInTouchContent.content}
+          <div className={`max-w-3xl text-lg leading-8 ${bodyTextClasses}`}>
+            <InlineWriting label="introduction" text={getInTouchContent.content}
+              writing={getInTouchContent.writing}
+              save={writing => updateGetInTouchContent({ ...getInTouchContent, content: writing.text, writing })}>
+              <div className="whitespace-pre-wrap">{getInTouchContent.content}</div>
+            </InlineWriting>
           </div>
         </section>
 
@@ -257,6 +266,8 @@ const About = () => {
           <ResumeSection
             title={cvContent.workExperience.title}
             content={cvContent.workExperience.content}
+            writing={cvContent.workExperience.writing}
+            save={writing => updateResumeSection("workExperience", writing)}
             isDarkMode={isDarkMode}
           />
         )}
@@ -269,6 +280,8 @@ const About = () => {
           <ResumeSection
             title={cvContent.education.title}
             content={cvContent.education.content}
+            writing={cvContent.education.writing}
+            save={writing => updateResumeSection("education", writing)}
             isDarkMode={isDarkMode}
           />
         )}

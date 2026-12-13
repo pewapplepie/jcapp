@@ -1,125 +1,181 @@
 import { useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 
-// Draw outside React's render cycle so pointer movement never rerenders content.
-const GridBackground = () => {
-  const canvasRef = useRef(null);
+const symbols = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZαβγδεζηθλμπρστφψωΔΣΩ";
+const zhuyin = "ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ";
+const step = 28;
+const maxGlyphs = 68;
+
+// Work in grid coordinates so the waves move through stationary cells.
+function paintField(ctx, cells, time, dark) {
+  ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  ctx.fillStyle = dark ? "#a5dedb" : "#235463";
+  ctx.font = "13px ui-monospace, monospace";
+  for (const { col, row, seed } of cells) {
+    const wave = Math.sin(col * 0.21 + row * 0.13 - time)
+      + Math.cos(row * 0.32 - col * 0.09 + time * 0.71)
+      + Math.sin(col * 0.11 + time * 0.43);
+    const strength = (wave + 1.7 * seed - 1.35) / 3.35;
+    if (strength <= 0) continue;
+    ctx.globalAlpha = strength * (dark ? 0.34 : 0.25);
+    const index = Math.floor(seed * symbols.length + time * 0.45);
+    ctx.fillText(symbols[index % symbols.length], (col + 0.5) * step, (row + 0.5) * step);
+  }
+}
+
+// Scatter upright glyphs around the path, with independent drift and lifetimes.
+function scatter(trail, x, y, count, now) {
+  for (let i = 0; i < count; i++) {
+    const spread = 45 + Math.random() * 125;
+    trail.push({
+      x: x + (Math.random() - Math.random()) * spread,
+      y: y + (Math.random() - Math.random()) * spread,
+      dx: (Math.random() - 0.5) * 68,
+      dy: 14 - Math.random() * 65,
+      born: now,
+      life: 520 + Math.random() * 550,
+      hue: Math.floor(145 + Math.random() * 190),
+      glyph: zhuyin[Math.floor(Math.random() * zhuyin.length)],
+    });
+  }
+  if (trail.length > maxGlyphs) trail.splice(0, trail.length - maxGlyphs);
+}
+
+export default function GridBackground() {
+  const adminPage = useLocation().pathname === "/admin";
+  const field = useRef(null);
+  const splash = useRef(null);
   const { isDarkMode } = useTheme();
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!ctx) return;
-
+    const bg = field.current.getContext("2d");
+    const fx = splash.current.getContext("2d");
+    if (!bg || !fx) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const pointer = window.matchMedia("(pointer: fine)");
-    const spacing = 28;
-    let width = 0;
-    let height = 0;
-    let frame = 0;
-    let lastFrame = 0;
-    let time = 0;
-    let previousTime = 0;
-    let active = false;
-    let x = 0;
-    let y = 0;
-    let targetX = 0;
-    let targetY = 0;
-    const animated = () => !motion.matches && pointer.matches;
+    // A live collection also handles multiple open editors and lazy loading.
+    const editors = document.getElementsByClassName("writing-session");
+    const editing = () => adminPage || editors.length > 0;
+    const trail = [];
+    const dirty = [];
+    let cells, timer, frame, lastMove = -Infinity, lastField = -Infinity;
+    let x, y;
 
-    const paint = () => {
-      ctx.clearRect(0, 0, width, height);
-      const radius = Math.min(260, Math.max(160, width * 0.22));
-      for (let row = 0; row < height / spacing; row++) {
-        for (let col = 0; col < width / spacing; col++) {
-          const left = col * spacing;
-          const top = row * spacing;
-          const dx = left + spacing / 2 - x;
-          const dy = top + spacing / 2 - y;
-          const angle = Math.atan2(dy, dx);
-          // Several slow waves give the illuminated region an irregular edge.
-          const edge = radius * (1 + 0.23 * Math.sin(angle * 3 + time * 0.31)
-            + 0.17 * Math.cos(angle * 5 - time * 0.23)
-            + 0.09 * Math.sin(angle * 7 + time * 0.17));
-          const distance = Math.hypot(dx, dy) / edge;
-          if (distance > 1.35) continue;
-          const falloff = Math.max(0, 1 - distance / 1.35);
-          const texture = 0.7 + 0.3 * Math.sin(col * 0.47 + row * 0.31 + time * 0.35);
-          const intensity = falloff * falloff * texture;
-          const hue = 168 + 24 * Math.sin(col * 0.065 + row * 0.08 + time * 0.18);
-          const lightness = isDarkMode ? 70 : 36;
-          const strength = animated() ? 1 : 0.55;
-          ctx.strokeStyle = `hsla(${hue}, 28%, ${lightness}%, ${intensity * strength * (isDarkMode ? 0.46 : 0.3)})`;
-          ctx.lineWidth = 0.75;
-          ctx.strokeRect(left + 0.5, top + 0.5, spacing, spacing);
-          ctx.fillStyle = `hsla(${hue}, 30%, ${lightness}%, ${intensity * strength * 0.055})`;
-          ctx.fillRect(left + 1, top + 1, spacing - 1, spacing - 1);
-        }
-      }
-    };
-
-    const tick = (now) => {
-      if (now - lastFrame >= 1000 / 30) {
-        const delta = previousTime ? Math.min((now - previousTime) / 1000, 0.1) : 0;
-        time += delta;
-        previousTime = now;
-        lastFrame = now;
-        if (!active) {
-          targetX = width * (0.68 + 0.07 * Math.sin(time * 0.13));
-          targetY = height * (0.4 + 0.08 * Math.cos(time * 0.17));
-        }
-        const ease = 1 - Math.exp(-delta * 6);
-        x += (targetX - x) * ease;
-        y += (targetY - y) * ease;
-        paint();
-      }
-      frame = requestAnimationFrame(tick);
-    };
-
-    const restart = () => {
+    function schedule(delay) {
+      clearTimeout(timer);
       cancelAnimationFrame(frame);
-      previousTime = 0;
-      if (document.hidden) return;
-      paint();
-      if (animated()) frame = requestAnimationFrame(tick);
-    };
-    const resize = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
+      if (document.hidden || motion.matches) return;
+      timer = setTimeout(() => { frame = requestAnimationFrame(draw); }, delay);
+    }
+
+    function draw(now) {
+      if (now - lastField >= 100) {
+        paintField(bg, cells, now / 1800, isDarkMode);
+        lastField = now;
+      }
+      // Erase only the small areas occupied by the previous frame.
+      for (const point of dirty) fx.clearRect(point.left - 14, point.top - 14, 28, 28);
+      dirty.length = 0;
+      if (editing()) {
+        trail.length = 0;
+        lastMove = -Infinity;
+      }
+      for (let i = trail.length - 1; i >= 0; i--) {
+        const p = trail[i];
+        const age = Math.max(0, (now - p.born) / p.life);
+        if (age >= 1) {
+          trail.splice(i, 1);
+          continue;
+        }
+        const drift = age * (2 - age);
+        p.left = p.x + p.dx * drift;
+        p.top = p.y + p.dy * drift;
+        fx.globalAlpha = Math.min(0.8, age * 9, 1 - age);
+        fx.fillStyle = `hsl(${p.hue}, 85%, ${isDarkMode ? 71 : 37}%)`;
+        fx.fillText(p.glyph, p.left, p.top);
+        dirty.push(p);
+      }
+      schedule(trail.length ? 20 : 100);
+    }
+
+    function resize() {
+      const { innerWidth: w, innerHeight: h } = window;
       const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      x = targetX = width * 0.68;
-      y = targetY = height * 0.4;
-      restart();
-    };
-    const move = (event) => {
-      if (!animated() || event.pointerType === "touch") return;
-      active = true;
-      targetX = event.clientX;
-      targetY = event.clientY;
-    };
-    const leave = () => { active = false; };
+      for (const ctx of [bg, fx]) {
+        ctx.canvas.width = Math.round(w * ratio);
+        ctx.canvas.height = Math.round(h * ratio);
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+      }
+      fx.font = '600 16px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      trail.length = 0;
+      dirty.length = 0;
+      cells = [];
+      for (let row = 0; row < h / step; row++) {
+        for (let col = 0; col < w / step; col++) {
+          if (Math.random() < 0.68) cells.push({ col, row, seed: Math.random() });
+        }
+      }
+      lastMove = -Infinity;
+      lastField = -Infinity;
+      draw(performance.now());
+    }
+
+    let reading = false;
+    function pointerOver(event) {
+      const overContent = Boolean(event.target.closest?.(
+        "header, footer, article, main section, .project-card, .writing, h1, h2, h3, p, li, a, button, label, select, input, textarea"
+      ));
+      if (overContent === reading) return;
+      reading = overContent;
+      fx.canvas.style.opacity = reading ? "0.22" : "1";
+      lastMove = -Infinity;
+    }
+
+    function move(event) {
+      if (editing() || motion.matches || event.pointerType === "touch") return;
+      const now = performance.now();
+      const { clientX, clientY } = event;
+      const fresh = now - lastMove > 240;
+      const distance = fresh ? 0 : Math.hypot(clientX - x, clientY - y);
+      if (!fresh && distance < (reading ? 22 : 9)) return;
+      if (!trail.length) schedule(0);
+      if (fresh) {
+        scatter(trail, clientX, clientY, reading ? 4 : 16, now);
+      } else {
+        const samples = Math.min(8, Math.ceil(distance / (reading ? 40 : 18)));
+        for (let i = 1; i <= samples; i++) {
+          const t = i / samples;
+          scatter(trail, x + (clientX - x) * t, y + (clientY - y) * t, reading ? 1 : 2, now);
+        }
+      }
+      x = clientX;
+      y = clientY;
+      lastMove = now;
+    }
+
     resize();
     window.addEventListener("resize", resize);
+    window.addEventListener("pointerover", pointerOver, { passive: true });
     window.addEventListener("pointermove", move, { passive: true });
-    document.documentElement.addEventListener("pointerleave", leave);
-    document.addEventListener("visibilitychange", restart);
-    motion.addEventListener("change", restart);
-    pointer.addEventListener("change", restart);
+    document.addEventListener("visibilitychange", resize);
+    motion.addEventListener("change", resize);
     return () => {
+      clearTimeout(timer);
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("pointerover", pointerOver);
       window.removeEventListener("pointermove", move);
-      document.documentElement.removeEventListener("pointerleave", leave);
-      document.removeEventListener("visibilitychange", restart);
-      motion.removeEventListener("change", restart);
-      pointer.removeEventListener("change", restart);
+      document.removeEventListener("visibilitychange", resize);
+      motion.removeEventListener("change", resize);
     };
-  }, [isDarkMode]);
+  }, [isDarkMode, adminPage]);
 
-  return <div className={`grid-background ${isDarkMode ? "grid-dark" : "grid-light"}`} aria-hidden="true"><canvas ref={canvasRef} /></div>;
-};
-
-export default GridBackground;
+  return (
+    <div className={`grid-background ${isDarkMode ? "grid-dark" : "grid-light"}`} aria-hidden="true">
+      <canvas ref={field} />
+      <canvas ref={splash} style={{ position: "absolute", inset: 0 }} />
+    </div>
+  );
+}

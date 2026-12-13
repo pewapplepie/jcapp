@@ -73,6 +73,7 @@ export const AdminProvider = ({ children }) => {
   const [cvContent, setCVContent] = useState(DEFAULT_CV_CONTENT);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Buffer loading state to prevent flash of login screen
@@ -130,10 +131,11 @@ export const AdminProvider = ({ children }) => {
         // Load CV content
         const cvData = contentSnapshot.docs.find((d) => d.id === "cv");
         if (cvData) {
-          setCVContent(cvData.data());
+          setCVContent({ ...DEFAULT_CV_CONTENT, ...cvData.data() });
         }
       } catch (error) {
         console.error("Error initializing Firebase data:", error);
+        setLoadFailed(true);
         // Fallback to defaults if Firebase fails
         setBlogs(DEFAULT_BLOGS);
         setGetInTouchContent(DEFAULT_GET_IN_TOUCH);
@@ -184,10 +186,9 @@ export const AdminProvider = ({ children }) => {
   const updateBlog = async (id, updatedBlog) => {
     try {
       await updateDoc(doc(db, "blogs", id.toString()), updatedBlog);
-      const updatedBlogs = blogs.map((blog) =>
+      setBlogs(current => current.map(blog =>
         blog.id === id ? { ...blog, ...updatedBlog } : blog
-      );
-      setBlogs(updatedBlogs);
+      ));
     } catch (error) {
       console.error("Error updating blog:", error);
       throw error;
@@ -215,6 +216,12 @@ export const AdminProvider = ({ children }) => {
     }
   };
 
+  const updateResumeSection = async (key, writing) => {
+    const section = { ...cvContent[key], content: writing.text, writing };
+    await setDoc(doc(db, "content", "cv"), { [key]: section }, { mergeFields: [key] });
+    setCVContent(current => ({ ...current, [key]: section }));
+  };
+
   const updateCVContent = async (content) => {
     try {
       await setDoc(doc(db, "content", "cv"), content);
@@ -233,6 +240,8 @@ export const AdminProvider = ({ children }) => {
         cvContent,
         isAuthenticated,
         user,
+        loadFailed,
+        updateResumeSection,
         loading: loading || authLoading,
         login,
         logout,
