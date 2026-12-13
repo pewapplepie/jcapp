@@ -1,3 +1,4 @@
+import { useAdmin } from "../context/AdminContext";
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import linkedinIcon from "../assets/images/linkedinrect.svg";
@@ -6,6 +7,7 @@ import instagramIcon from "../assets/images/instagramfilled.svg";
 import { useTheme } from "../context/ThemeContext";
 
 const Header = () => {
+  const { isAuthenticated, logout } = useAdmin();
   const location = useLocation();
   const { isDarkMode, toggleMode } = useTheme();
 
@@ -66,20 +68,12 @@ const Header = () => {
           </Link>
         </div>
 
-        {/* Admin Link */}
-        <div className="flex flex-col items-center justify-start pt-2">
-          <Link
-            to="/admin"
-            className={`relative leading-[21px] inline-block cursor-pointer text-xl text-light text-xs font-bold ${
-              isActive("/admin")
-                ? "font-bold underline decoration-3"
-                : "no-underline"
-            }`}
-            title="Admin Panel"
-          >
-            ⚙️
-          </Link>
-        </div>
+        {isAuthenticated && (
+          <div className="flex items-center gap-3 text-sm">
+            <Link to="/admin" className="rounded-full border px-3 py-1">Edit mode</Link>
+            <button onClick={logout} className="underline">Log out</button>
+          </div>
+        )}
 
         {/* Social Media Icons */}
         <div className="flex flex-row items-center gap-2">

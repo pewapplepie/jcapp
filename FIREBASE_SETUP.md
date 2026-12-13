@@ -19,21 +19,9 @@
 
 ### 3. Update Firestore Security Rules
 1. In Firestore, click the **"Rules"** tab
-2. Replace the default rules with:
-
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /{document=**} {
-      allow read: if true;
-      allow write: if request.auth != null;
-    }
-  }
-}
-```
-
-3. Click **"Publish"**
+2. Copy the repository's [firestore.rules](firestore.rules). Confirm that the owner UID matches the intended account in Authentication → Users.
+3. Publish the rules in Firebase. GitHub Pages deployment does not update Firestore rules.
+4. Disable end-user account creation under Authentication → Settings → User actions. Provision the owner account in the console.
 
 ### 4. Get Your Firebase Config
 1. In Firebase Console, go to **Project Settings** (gear icon, top right)

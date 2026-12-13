@@ -10,6 +10,7 @@ import {
 } from "firebase/firestore";
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "firebase/auth";
 
+const OWNER_UID = "hWqgVnEVnKdlQFthzWjYAHC5qVh2";
 const AdminContext = createContext();
 
 // Default blog data
@@ -71,7 +72,6 @@ export const AdminProvider = ({ children }) => {
   const [blogs, setBlogs] = useState(DEFAULT_BLOGS);
   const [getInTouchContent, setGetInTouchContent] = useState(DEFAULT_GET_IN_TOUCH);
   const [cvContent, setCVContent] = useState(DEFAULT_CV_CONTENT);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -86,12 +86,11 @@ export const AdminProvider = ({ children }) => {
       return;
     }
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      if (currentUser) {
+      if (currentUser?.uid === OWNER_UID) {
         setUser(currentUser);
-        setIsAuthenticated(true);
       } else {
         setUser(null);
-        setIsAuthenticated(false);
+        if (currentUser) signOut(auth).catch(() => console.error("Sign-out failed"));
       }
       setAuthLoading(false);
     });
@@ -151,7 +150,8 @@ export const AdminProvider = ({ children }) => {
   const login = async (email, password) => {
     if (!auth) throw new Error("Firebase is not configured for this preview.");
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const result = await signInWithEmailAndPassword(auth, email, password);
+      if (result.user.uid !== OWNER_UID) throw new Error("Access denied");
       return true;
     } catch (error) {
       console.error("Login error:", error);
@@ -167,7 +167,12 @@ export const AdminProvider = ({ children }) => {
     }
   };
 
+  function requireOwner() {
+    if (auth?.currentUser?.uid !== OWNER_UID) throw new Error("Owner sign-in required");
+  }
+
   const addBlog = async (blog) => {
+    requireOwner();
     try {
       const newBlog = {
         ...blog,
@@ -184,6 +189,7 @@ export const AdminProvider = ({ children }) => {
   };
 
   const updateBlog = async (id, updatedBlog) => {
+    requireOwner();
     try {
       await updateDoc(doc(db, "blogs", id.toString()), updatedBlog);
       setBlogs(current => current.map(blog =>
@@ -196,6 +202,7 @@ export const AdminProvider = ({ children }) => {
   };
 
   const deleteBlog = async (id) => {
+    requireOwner();
     try {
       await deleteDoc(doc(db, "blogs", id.toString()));
       const updatedBlogs = blogs.filter((blog) => blog.id !== id);
@@ -207,6 +214,7 @@ export const AdminProvider = ({ children }) => {
   };
 
   const updateGetInTouchContent = async (content) => {
+    requireOwner();
     try {
       await setDoc(doc(db, "content", "getInTouch"), content);
       setGetInTouchContent(content);
@@ -217,12 +225,14 @@ export const AdminProvider = ({ children }) => {
   };
 
   const updateResumeSection = async (key, writing) => {
+    requireOwner();
     const section = { ...cvContent[key], content: writing.text, writing };
     await setDoc(doc(db, "content", "cv"), { [key]: section }, { mergeFields: [key] });
     setCVContent(current => ({ ...current, [key]: section }));
   };
 
   const updateCVContent = async (content) => {
+    requireOwner();
     try {
       await setDoc(doc(db, "content", "cv"), content);
       setCVContent(content);
@@ -238,7 +248,7 @@ export const AdminProvider = ({ children }) => {
         blogs,
         getInTouchContent,
         cvContent,
-        isAuthenticated,
+        isAuthenticated: user?.uid === OWNER_UID,
         user,
         loadFailed,
         updateResumeSection,

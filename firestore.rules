@@ -1,23 +1,18 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Allow public read access, but only authenticated write access
-    // for blogs and content collections
-    
+    function isOwner() {
+      return request.auth != null && request.auth.uid == 'hWqgVnEVnKdlQFthzWjYAHC5qVh2';
+    }
+
     match /blogs/{blogId} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if isOwner();
     }
-    
+
     match /content/{docId} {
       allow read: if true;
-      allow write: if request.auth != null;
-    }
-    
-    // Default deny for everything else (optional, but good practice)
-    match /{document=**} {
-      allow read, write: if false;
+      allow write: if isOwner();
     }
   }
 }
